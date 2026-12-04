@@ -4,6 +4,21 @@
 
 ---
 
+## [0.7.3] - 2026-12-04
+
+### 修复
+- **摇杆位置太靠上**：圆心原来写死「离底 210px」，这个值是按「100px 高的武器栏 + 12px 间隙」手算出来的，屏幕一变矮就失真 —— 720×360 的手机上摇杆圆心落在屏高 58% 处，看着像是飘在屏幕中间。
+  - 新增 `Joystick.measure()`：用 `getBoundingClientRect()` 实测武器栏顶边离屏幕底部的距离（含 `env(safe-area-inset-bottom)` 与 `--ui` 缩放），存进 `barTopFromBottom`；
+  - `layout()` 改为 `圆心 Y = 屏高 - (武器栏顶边离底 + 间隙 12px + 外圈半径 80px)`，外圈下沿永远紧贴武器栏上方 12px；
+  - 只在窗口尺寸变化（`resizeCanvas`）与武器栏重建（`HUD.setWeapons`）时读一次 DOM，摇杆的 `hitTest` / `draw` 每帧只做算术，不会每帧强制回流；
+  - 量不到武器栏时回落到原来的 210px，行为与旧版一致。
+  - 实测 720×360 屏上圆心从离底 210px 下移到约 174px，外圈下沿与武器栏顶边的间隙仍是 12px。
+
+### 调整
+- **武器栏尺寸随屏幕缩放**：槽宽、图标、内边距、间距、圆角、字号、蓄力快捷键标记全部乘 `--ui`（与开始页 / 暂停页 / 选卡页共用同一个缩放比）。960×540 基准屏上保持原样，720×360 上槽宽由 72px 缩到约 48px、整栏高由约 100px 缩到约 70px，占屏高从 28% 降到 19%，把腾出来的空间让给了摇杆。
+
+---
+
 ## [0.7.2] - 2026-11-19
 
 ### 新增
@@ -15,6 +30,18 @@
   - **右上角暂停按钮**：触屏没有 `ESC`，新增 32px 圆形暂停按钮进入暂停页；暂停时按钮自动隐藏，避免与暂停页重复触发。右侧道具栏顶部下移让位。
   - **左下角排布：武器栏在下、摇杆在上**。武器栏保持贴底（`bottom: 18px`），摇杆圆心抬到离底 210px（外圈下沿离底 130px），与武器栏顶部留约 12px 间隙，两者上下排布互不遮挡。
 - **暂停页新增「操作模式」切换按钮**：显示当前模式（操作模式：键盘 / 摇杆），点击即切换。
+- **新增触屏缩放（双指捏合）**：手机没有滚轮，此前只能靠键盘 / 鼠标缩放，触屏完全没法调视野。
+  - **手势**：两根手指在 **0.15 秒内先后落下**（且都**不落在摇杆上**）即进入捏合，两指张开 = 放大、收拢 = 缩小，倍率 = 当前两指距离 / 起始距离，范围与滚轮一致 **0.3× ~ 3×**；任意一根手指抬起即结束捏合。
+  - **不与既有手势打架**：单指按下 / 长按 0.3 秒蓄力的逻辑完全不变（第一根手指只是多记了一个位置）；「按住摇杆 + 另一根手指长按蓄力」也不会触发缩放，因为捏合要求两指都不在摇杆上且几乎同时落下。
+  - **不误挥刀**：捏合开始时取消两根手指排队中的蓄力计时器，缩放过程不会突然打出一刀。
+  - 暂停 / 撤离 / 选卡时捏合状态一并重置（`resetTouch` 里调 `endPinch`）。
+- **暂停页新增缩放提示**：`触屏双指捏合 / 鼠标滚轮：缩放画面`，否则触屏缩放无从发现。
+- **新增开机自检层（黑屏诊断）**：`index.html` 内置一层纯内联的自检 UI，用来定位「手机装完打开黑屏」。
+  - **不依赖外部资源**：内联 `<style>` + 内联 `<script>`，写在所有游戏脚本之前，即使 `css/style.css` 或某个 js 加载失败也能显示。
+  - **错误直显**：捕获阶段监听 `error`，能区分脚本 / 样式 / 图片加载失败与运行时错误（带出错文件与行号），另监听 `unhandledrejection`，最多显示 8 条。
+  - **6 秒超时诊断**：仍未完成初始化则追加 `超时`、`窗口：宽 x 高  DPR`、`样式表：N 张 / M 条规则`、`UA`，用于判断是 WebView 版本问题还是布局（白边）问题。
+  - **自动关闭**：`js/main.js` 在 `Menu.init` / `Upgrade.init` / `Charge.init` 全部成功后调用 `window.__BS2_HIDE_BOOT()`；中途抛错则保持显示。已正常启动后不再因零散错误把整屏盖住。
+  - 顺带把 `html, body { background:#0a0a12 }` 写进内联样式，即使外部 CSS 失效也不会出现白底。
 - **新增安卓安装包**：用 Capacitor 把同一套 Web 源码封成原生 App，产出可安装的 `.apk`。
   - **锁定横屏**：`AndroidManifest.xml` 设 `screenOrientation="sensorLandscape"`，允许左右翻转。
   - **沉浸式全屏**：`MainActivity` 隐藏状态栏与导航栏，上滑可临时唤出；并加 `FLAG_KEEP_SCREEN_ON` 防止游玩时自动锁屏。
@@ -26,6 +53,19 @@
   - **修复云端打包失败**：CI 环境下 electron-builder 默认会尝试把产物发布到 GitHub Release，缺 `GH_TOKEN` 时在 dmg / zip 生成完毕后报 `GitHub Personal Access Token is not set` 并以 exit 1 退出。`dist:mac` 改为 `electron-builder --mac --publish never`，只出包不发布；`dist` 同步改为 `electron-builder --win --publish never`（终端预设 `CI=true` 时本地打包会踩到同一个坑）。
   - **构建日志自动留档**：打包步骤加 `set -o pipefail` + `tee build.log`，失败时通过 `if: failure()` 把 `build.log` 作为 `build-log` artifact 上传，便于定位问题。
   - **dmg 自动发布到 Release**：新增 `softprops/action-gh-release@v2` 步骤，把 `*.dmg` 上传到 tag `Blight-Survivors2-v${version}`（tag 由 `package.json` 版本号动态拼出），配 `permissions: contents: write` 与自动注入的 `GITHUB_TOKEN`。原因是 Actions Artifacts 的下载接口强制登录（匿名 `401`）、按 run 绑定且 90 天过期，无法走镜像代理；而 Release 附件匿名可下、永久保留，能被 `ghfast.top` / `gh-proxy.com` 等代理站代理。实测本机直连 Release 下载返回 502，经代理 710 KB/s 正常。
+
+### 修复（手机端黑屏 / 文字被裁 / 边缘黑边）
+- **「启动提示消失后整屏纯黑、点屏幕也没反应」的真凶：`inset` 简写**。开始页遮罩写的是 `position:fixed; inset:0`，而 `inset` 要 Chrome 87+ 才支持；旧版安卓 WebView 会把整条声明丢弃，`fixed` 元素于是退回它在文档流里的静态位置。`#boot` 是 body 第一个元素、静态位置就在页面顶部，所以自检层一直正常显示；而遮罩是 `Menu.init()` 之后 append 的，排在 `height:100%` 的画布后面，静态位置等于被推到屏幕下方一整屏之外 —— 自检层一关，屏幕上就只剩画布的黑底，点击自然也落在屏幕外的元素上。已把 `index.html` 的 `#boot`、`css/style.css` 的 `.overlay` / `.hud` / `.shield-bar` 全部从 `inset:0` 改成 `top/right/bottom/left:0` 长写法。
+- **自检层关闭前增加三重校验**（`js/main.js` 的 `bootLooksOk()`）：
+  1. 样式表是否生效 —— 读遮罩 `backgroundColor`，为 `transparent` 说明 `css/style.css` 没加载或被整段丢弃（此时文字退回默认黑色、压在近黑背景上看不见），保留自检层并报告；
+  2. 遮罩是否真在视口内 —— 要求宽高均 ≥ 视口一半且与视口有交集，不满足时先用内联样式强制铺满再量一次；
+  3. 通过才调用 `window.__BS2_HIDE_BOOT()`。
+  不通过则保留自检层并显示「原因 / 尺寸 / 位置 / 遮罩计算样式 / 画布像素 / 窗口尺寸 / DPR」，任何机型再出问题都能在屏幕上看到字，不会退化成纯黑。
+- **矮屏手机「字显示不全」**：开始页等遮罩用的是 `justify-content:center` + `overflow-y:auto`，内容一旦比屏幕高，溢出量会被均分到上下两侧，上方那截既看不见也滚不回去。改为 `justify-content:flex-start`，靠首尾元素的 `margin-top/bottom:auto` 吸收剩余空间：放得下时仍然垂直居中，放不下时自动退化为「从顶部开始、可完整滚动」。
+- **界面自动缩放至合适大小**：新增 `fitUi()` 把缩放比写进 CSS 变量 `--ui`，基准分辨率 960×540，取 `min(1, 宽/960, 高/540)`（下限 0.6）。菜单、暂停页、选卡页的卡片宽高、内边距、字号、间距全部乘 `--ui`，手机横屏不再是「按 960 宽设计、按 540 高裁掉」。
+- **顺带去掉两个老 WebView 兼容风险**：遮罩上的 `backdrop-filter:blur(6px)` 与标题的 `background-clip:text` + `-webkit-text-fill-color:transparent` 在部分安卓 WebView 上支持不完整，可能导致整层渲染异常、标题文字透明。标题改为纯色 + `text-shadow`，遮罩改为纯色半透明，不再依赖这两个特性（纯黑屏的直接原因是上面的 `inset`，这里是一并加固）。
+- **手机右侧 / 上侧黑边遮挡信息（已回滚，待重做）**：系统默认把窗口限制在「不含刘海」的范围内，横屏时左右或上下就会留出一条黑边把 HUD 压住。曾用 `LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES`（`MainActivity`）+ `android:windowLayoutInDisplayCutoutMode`（`styles.xml`）让画面铺进刘海 / 挖孔区，但实测在部分机型上会让 WebView 拿到异常窗口，表现从「先显示启动提示再黑屏」恶化成「**连自检层都不显示、整屏纯黑**」。已把这两处 cutout 配置全部撤掉，恢复到上一版行为；黑边问题另行处理。`onWindowFocusChanged` 里重新隐藏系统栏保留（避免华为等机型切回前台状态栏复活）。
+- **开机自检层与各遮罩按安全区留白**：`#boot` 与 `.overlay` 的 padding 都加上 `env(safe-area-inset-*)`，刘海与圆角屏下标题、错误信息不会被切掉。
 
 ### 调整
 - **画布改为按设备像素比渲染（DPR 上限 2）**：画布物理像素 = CSS 像素 × `min(devicePixelRatio, 2)`，绘制统一用 `setTransform` 放大，所有逻辑与输入坐标仍用 CSS 像素，手机上文字与图标不再发糊。

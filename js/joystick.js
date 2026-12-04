@@ -19,10 +19,13 @@ const Joystick = {
   KNOB_R: 34,
   // 圆心距屏幕左边 110px（外圈半径 80 + 30px 留白）
   MARGIN_X: 110,
-  // 圆心距屏幕下边 210px：外圈下沿落在离底 130px 处，
-  // 底部武器栏实测高 100px（含底部 18px 留白后顶边离底约 118px），
-  // 两者上下排布，中间留约 12px 间隙，互不遮挡
-  MARGIN_BOTTOM: 210,
+  // 外圈下沿与武器栏顶边之间的间隙
+  GAP: 12,
+  // 量不到武器栏时的兜底值：圆心离底 210px（相当于 100px 高的武器栏 + 12px 间隙）
+  FALLBACK_MARGIN_BOTTOM: 210,
+  // 武器栏顶边离屏幕底部的距离，由 measure() 实测。
+  // 武器栏尺寸随 --ui 缩放，固定值在矮屏上会算偏，所以每次都按实测值摆放
+  barTopFromBottom: 0,
   // 死区：内圈离圆心不足外圈半径的 15% 时视为不动，避免手指抖动走位
   DEAD_ZONE: 0.15,
   // 手指稍微偏出外圈也能按住，命中判定多给 12px 容差
@@ -33,10 +36,27 @@ const Joystick = {
   KNOB_FILL: 'rgba(255,215,110,.85)',
   KNOB_EDGE: 'rgba(255,215,110,.95)',
 
-  // 圆心随窗口高度变化；未按住时内圈停在圆心
+  // 量武器栏顶边离屏幕底部的距离：武器栏按 --ui 缩放，固定值算不出它在矮屏上的位置。
+  // 只读一次布局，在窗口尺寸变化与武器栏重建时调用，避免每帧读 DOM
+  measure() {
+    const bar = HUD.weaponBar;
+    const rect = bar ? bar.getBoundingClientRect() : null;
+    if (!rect || rect.height <= 0 || !Game.viewH) {
+      this.barTopFromBottom = 0;
+      return;
+    }
+    const fromBottom = Game.viewH - rect.top;
+    this.barTopFromBottom = Math.max(0, fromBottom);
+  },
+
+  // 圆心随窗口高度变化；未按住时内圈停在圆心。
+  // 竖坐标由武器栏实测位置反推：外圈下沿 = 武器栏顶边 - 间隙，所以摇杆始终贴在武器栏上方，
+  // 屏幕再矮也不会浮在中间
   layout() {
     this.centerX = this.MARGIN_X;
-    this.centerY = Game.viewH - this.MARGIN_BOTTOM;
+    this.centerY = Game.viewH - (this.barTopFromBottom > 0
+      ? this.barTopFromBottom + this.GAP + this.OUTER_R
+      : this.FALLBACK_MARGIN_BOTTOM);
     if (!this.active) {
       this.knobX = this.centerX;
       this.knobY = this.centerY;

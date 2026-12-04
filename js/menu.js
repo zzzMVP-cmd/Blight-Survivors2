@@ -84,6 +84,12 @@ const Menu = {
     this.pauseOverlay.appendChild(this.modeBtn);
     this.refreshControlMode();
 
+    // 手机没有滚轮，缩放靠双指捏合，这里给一句提示
+    const hint = document.createElement('div');
+    hint.className = 'pause-hint';
+    hint.textContent = '触屏双指捏合 / 鼠标滚轮：缩放画面';
+    this.pauseOverlay.appendChild(hint);
+
     document.body.appendChild(this.pauseOverlay);
   },
 

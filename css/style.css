@@ -9,42 +9,52 @@ html, body {
 
 #game { display:block; width:100%; height:100%; cursor:crosshair; }
 
-/* 开始页遮罩 */
+/* 开始页遮罩：内容整体按 --ui 缩放，四边留出刘海安全区。
+   位置用 top/right/bottom/left 长写法，不用 inset 简写：
+   inset 要 Chrome 87+，旧 WebView 丢掉后 fixed 元素会退回文档流位置，
+   而遮罩排在 100% 高的画布之后，等于被推到屏幕外 —— 表现就是「启动提示一消失就全黑」 */
 .overlay {
-  position:fixed; inset:0;
+  position:fixed; top:0; right:0; bottom:0; left:0;
   display:flex; flex-direction:column;
-  align-items:center; justify-content:center;
-  gap:26px;
-  background:rgba(8,8,16,0.88);
-  backdrop-filter:blur(6px);
+  align-items:center; justify-content:flex-start;
+  gap:calc(26px * var(--ui, 1));
+  padding:
+    calc(10px + env(safe-area-inset-top, 0px))
+    calc(10px + env(safe-area-inset-right, 0px))
+    calc(10px + env(safe-area-inset-bottom, 0px))
+    calc(10px + env(safe-area-inset-left, 0px));
+  background:rgba(8,8,16,0.92);
   z-index:10; color:#e8e8f0;
   overflow-y:auto;
   touch-action:auto;
 }
+/* 首尾各吃一半剩余空间 = 垂直居中；内容超高时自动退化成从顶部开始，
+   不会出现「居中导致上半截被裁、滚动也看不到」的问题 */
+.overlay > :first-child { margin-top:auto; }
+.overlay > :last-child { margin-bottom:auto; }
 .overlay.hidden { display:none; }
 
 h1 {
-  font-size:clamp(28px,6vw,54px);
+  font-size:calc(54px * var(--ui, 1));
   letter-spacing:4px;
-  background:linear-gradient(180deg,#ffd76e,#ff8a3d);
-  -webkit-background-clip:text; background-clip:text;
-  -webkit-text-fill-color:transparent;
-  filter:drop-shadow(0 0 24px rgba(255,140,60,.4));
+  color:#ffd76e;
+  text-shadow:0 0 24px rgba(255,140,60,.45);
 }
-.subtitle { color:#8a8aa0; font-size:14px; letter-spacing:2px; }
+.subtitle { color:#8a8aa0; font-size:calc(14px * var(--ui, 1)); letter-spacing:2px; }
 
 /* 顶部一排英雄选择 */
 .hero-list {
   display:flex;
-  gap:18px;
+  gap:calc(18px * var(--ui, 1));
   flex-wrap:wrap;
   justify-content:center;
   align-items:flex-start;
-  max-width:960px;
+  max-width:calc(960px * var(--ui, 1));
 }
 .hero-card {
-  width:150px; padding:16px;
-  display:flex; flex-direction:column; align-items:center; gap:10px;
+  width:calc(150px * var(--ui, 1));
+  padding:calc(16px * var(--ui, 1));
+  display:flex; flex-direction:column; align-items:center; gap:calc(10px * var(--ui, 1));
   background:linear-gradient(180deg,#1a1a28,#14141f);
   border:2px solid #2c2c40;
   border-radius:14px;
@@ -57,15 +67,15 @@ h1 {
   box-shadow:0 0 24px rgba(255,184,77,.35);
   transform:translateY(-4px);
 }
-.hero-name { font-size:18px; font-weight:700; color:#ffb84d; letter-spacing:2px; }
-.hero-desc { font-size:11px; color:#9a9ab0; text-align:center; line-height:1.5; }
-.hero-weapon { font-size:12px; color:#cbb6ff; display:flex; align-items:center; gap:6px; }
-.hero-weapon img { width:22px; height:22px; object-fit:contain; border-radius:4px; }
+.hero-name { font-size:calc(18px * var(--ui, 1)); font-weight:700; color:#ffb84d; letter-spacing:2px; }
+.hero-desc { font-size:calc(11px * var(--ui, 1)); color:#9a9ab0; text-align:center; line-height:1.5; }
+.hero-weapon { font-size:calc(12px * var(--ui, 1)); color:#cbb6ff; display:flex; align-items:center; gap:6px; }
+.hero-weapon img { width:calc(22px * var(--ui, 1)); height:calc(22px * var(--ui, 1)); object-fit:contain; border-radius:4px; }
 
 /* 开始按钮：默认灰色，选中英雄后点亮 */
 .btn {
-  padding:14px 52px;
-  font-size:17px; letter-spacing:3px;
+  padding:calc(14px * var(--ui, 1)) calc(52px * var(--ui, 1));
+  font-size:calc(17px * var(--ui, 1)); letter-spacing:3px;
   font-weight:700;
   border:none; border-radius:10px;
   cursor:pointer;
@@ -84,7 +94,7 @@ h1 {
 
 /* ===== 游戏内 HUD ===== */
 .hud {
-  position:fixed; inset:0;
+  position:fixed; top:0; right:0; bottom:0; left:0;
   pointer-events:none;
   z-index:20;
 }
@@ -116,7 +126,7 @@ h1 {
 }
 /* 护盾条：套在血条外部的一圈 */
 .shield-bar {
-  position:absolute; inset:0;
+  position:absolute; top:0; right:0; bottom:0; left:0;
   border:2px solid #2f4f7a;
   border-radius:12px;
   background:#081020;
@@ -167,23 +177,31 @@ h1 {
   letter-spacing:1px;
 }
 
-/* 左下角武器栏（摇杆模式下保持在底部，摇杆排在它上方） */
+/* 左下角武器栏（摇杆模式下保持在底部，摇杆排在它上方）。
+   尺寸全部乘 --ui：矮屏手机按比例缩小，不再占掉三分之一屏高 */
 .weapon-bar {
   position:absolute;
-  left:calc(18px + env(safe-area-inset-left, 0px));
-  bottom:calc(18px + env(safe-area-inset-bottom, 0px));
-  display:flex; flex-direction:row; gap:12px;
+  left:calc(18px * var(--ui, 1) + env(safe-area-inset-left, 0px));
+  bottom:calc(18px * var(--ui, 1) + env(safe-area-inset-bottom, 0px));
+  display:flex; flex-direction:row; gap:calc(12px * var(--ui, 1));
 }
 .weapon-slot {
-  width:72px;
-  padding:10px 8px 6px;
-  display:flex; flex-direction:column; align-items:center; gap:6px;
+  width:calc(72px * var(--ui, 1));
+  padding:
+    calc(10px * var(--ui, 1))
+    calc(8px * var(--ui, 1))
+    calc(6px * var(--ui, 1));
+  display:flex; flex-direction:column; align-items:center; gap:calc(6px * var(--ui, 1));
   background:rgba(14,14,24,.85);
   border:2px solid #3a3a52;
-  border-radius:10px;
+  border-radius:calc(10px * var(--ui, 1));
 }
-.weapon-slot img { width:40px; height:40px; object-fit:contain; }
-.weapon-slot span { font-size:11px; color:#cbb6ff; text-align:center; line-height:1.2; }
+.weapon-slot img {
+  width:calc(40px * var(--ui, 1));
+  height:calc(40px * var(--ui, 1));
+  object-fit:contain;
+}
+.weapon-slot span { font-size:calc(11px * var(--ui, 1)); color:#cbb6ff; text-align:center; line-height:1.2; }
 /* 可蓄力（开）：金色边框 + 外发光，与蓄力条同色系 */
 .weapon-slot.charge-on {
   border-color:#ffd76e;
@@ -194,17 +212,17 @@ h1 {
 .weapon-slot.charge-off img { opacity:.55; }
 /* 蓄力快捷键数字 */
 .weapon-key {
-  font-size:11px; font-weight:700; color:#ffd76e;
+  font-size:calc(11px * var(--ui, 1)); font-weight:700; color:#ffd76e;
   background:rgba(255,215,110,.14);
   border:1px solid rgba(255,215,110,.55);
-  border-radius:4px; padding:0 5px; line-height:1.4;
+  border-radius:calc(4px * var(--ui, 1)); padding:0 calc(5px * var(--ui, 1)); line-height:1.4;
 }
 .weapon-slot.charge-off .weapon-key {
   color:#8a8aa0;
   background:rgba(255,255,255,.05);
   border-color:#3a3a52;
 }
-.weapon-name { font-size:11px; color:#cbb6ff; text-align:center; line-height:1.2; }
+.weapon-name { font-size:calc(11px * var(--ui, 1)); color:#cbb6ff; text-align:center; line-height:1.2; }
 
 /* 可点按的武器槽（可蓄力武器）：HUD 整层不接收事件，这里单独放开 */
 .weapon-slot.clickable { pointer-events:auto; cursor:pointer; }
@@ -238,12 +256,18 @@ h1 {
 }
 
 /* 暂停页 */
-.pause-overlay { gap:20px; }
+.pause-overlay { gap:calc(20px * var(--ui, 1)); }
 .pause-title {
-  font-size:clamp(24px,5vw,42px);
+  font-size:calc(42px * var(--ui, 1));
   font-weight:700;
   letter-spacing:4px;
   color:#e8e8f0;
+}
+/* 暂停页底部的操作提示（缩放方式等） */
+.pause-hint {
+  font-size:calc(13px * var(--ui, 1)); color:#8a8aa0;
+  letter-spacing:1px; text-align:center;
+  line-height:1.6;
 }
 .btn.retreat {
   background:linear-gradient(180deg,#5a5a6a,#3a3a48);
@@ -262,9 +286,9 @@ h1 {
 .btn.mode:hover { transform:translateY(-2px); }
 
 /* 升级强化页 */
-.upgrade-overlay { gap:16px; }
+.upgrade-overlay { gap:calc(16px * var(--ui, 1)); }
 .upgrade-title {
-  font-size:clamp(22px,4vw,36px);
+  font-size:calc(36px * var(--ui, 1));
   font-weight:700;
   letter-spacing:4px;
   color:#ffd76e;
@@ -274,8 +298,8 @@ h1 {
   justify-content:center;
 }
 .btn-refresh {
-  padding:8px 28px;
-  font-size:14px;
+  padding:calc(8px * var(--ui, 1)) calc(28px * var(--ui, 1));
+  font-size:calc(14px * var(--ui, 1));
   letter-spacing:2px;
 }
 .btn-refresh:disabled {
@@ -287,19 +311,19 @@ h1 {
 .card-container {
   display:flex;
   flex-wrap:wrap;
-  gap:14px;
+  gap:calc(14px * var(--ui, 1));
   justify-content:center;
-  max-width:900px;
-  padding:0 20px;
+  max-width:calc(900px * var(--ui, 1));
+  padding:0 calc(20px * var(--ui, 1));
 }
 .upgrade-card {
-  width:150px;
-  min-height:160px;
-  padding:16px 12px;
+  width:calc(150px * var(--ui, 1));
+  min-height:calc(160px * var(--ui, 1));
+  padding:calc(16px * var(--ui, 1)) calc(12px * var(--ui, 1));
   display:flex;
   flex-direction:column;
   align-items:center;
-  gap:8px;
+  gap:calc(8px * var(--ui, 1));
   background:linear-gradient(180deg,#1a1a28,#14141f);
   border:2px solid #2c2c40;
   border-radius:12px;
@@ -312,18 +336,18 @@ h1 {
   box-shadow:0 0 16px rgba(100,100,140,.3);
 }
 .card-name {
-  font-size:15px;
+  font-size:calc(15px * var(--ui, 1));
   font-weight:700;
   letter-spacing:1px;
   text-align:center;
 }
 .card-tier {
-  font-size:12px;
+  font-size:calc(12px * var(--ui, 1));
   font-weight:600;
   letter-spacing:1px;
 }
 .card-desc {
-  font-size:11px;
+  font-size:calc(11px * var(--ui, 1));
   color:#9a9ab0;
   text-align:center;
   line-height:1.5;

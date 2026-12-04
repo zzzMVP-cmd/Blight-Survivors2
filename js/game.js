@@ -43,6 +43,16 @@ const Game = {
   chargeTouchId: null,
   chargeTimer: 0,
 
+  // 手机没有滚轮，改用双指捏合缩放：两根手指在 PINCH_WINDOW 内先后落下才开始捏合。
+  // 两根手指都不许落在摇杆上，所以不会误伤「按住摇杆 + 另一根手指长按蓄力」的双指操作。
+  pinchActive: false,
+  pinchIds: null,
+  pinchPos: null,
+  pinchPending: null,
+  pinchStartDist: 0,
+  pinchStartZoom: 1,
+  PINCH_WINDOW: 150,
+
   init(canvas) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
@@ -142,10 +152,23 @@ const Game = {
       for (const t of e.changedTouches) {
         const x = t.clientX;
         const y = t.clientY;
+        const onJoystick = this.controlMode === 'joystick' && Joystick.hitTest(x, y);
 
-        if (this.controlMode === 'joystick' && !Joystick.active && Joystick.hitTest(x, y)) {
+        if (onJoystick && !Joystick.active) {
           Joystick.start(t.identifier, x, y);
           continue;
+        }
+
+        // 捏合登记：第一根手指只记录位置，第二根手指在窗口期内落下才真正开始缩放；
+        // 只有一根手指时照旧走长按蓄力，所以单指点按、长按的行为完全不变。
+        if (!onJoystick && !Charge.holding) {
+          const now = performance.now();
+          if (this.pinchPending && this.pinchPending.id !== t.identifier &&
+              now - this.pinchPending.time <= this.PINCH_WINDOW) {
+            this.beginPinch(this.pinchPending, { id: t.identifier, x, y });
+            continue;
+          }
+          this.pinchPending = { id: t.identifier, x, y, time: now };
         }
 
         if (this.chargeTouchId !== null) continue;
@@ -166,6 +189,12 @@ const Game = {
 
     canvas.addEventListener('touchmove', (e) => {
       for (const t of e.changedTouches) {
+        if (this.pinchActive && this.pinchPos && this.pinchPos[t.identifier]) {
+          this.pinchPos[t.identifier].x = t.clientX;
+          this.pinchPos[t.identifier].y = t.clientY;
+          this.updatePinchZoom();
+          continue;
+        }
         if (Joystick.move(t.identifier, t.clientX, t.clientY)) continue;
         if (t.identifier !== this.chargeTouchId) continue;
         // 蓄力方向持续跟随手指，手指大幅移动也不会取消蓄力
@@ -178,6 +207,12 @@ const Game = {
 
     const onEnd = (e) => {
       for (const t of e.changedTouches) {
+        // 捏合的两根手指任意一根抬起就结束缩放，剩余手指不再参与蓄力
+        if (this.pinchActive && this.pinchIds && this.pinchIds.indexOf(t.identifier) >= 0) {
+          this.endPinch();
+          continue;
+        }
+        if (this.pinchPending && this.pinchPending.id === t.identifier) this.pinchPending = null;
         if (Joystick.end(t.identifier)) continue;
         if (t.identifier !== this.chargeTouchId) continue;
 
@@ -207,9 +242,45 @@ const Game = {
     }
   },
 
+  // 两指在屏幕上的直线距离（CSS 像素）
+  pinchDistance(a, b) {
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  },
+
+  // 开始捏合：接管这两根手指，并取消它们可能已经排队的蓄力，避免缩放时误挥一刀
+  beginPinch(a, b) {
+    this.clearChargeTimer();
+    this.chargeTouchId = null;
+    this.pinchPending = null;
+    this.pinchActive = true;
+    this.pinchIds = [a.id, b.id];
+    this.pinchPos = {};
+    this.pinchPos[a.id] = { x: a.x, y: a.y };
+    this.pinchPos[b.id] = { x: b.x, y: b.y };
+    this.pinchStartDist = Math.max(1, this.pinchDistance(a, b));
+    this.pinchStartZoom = this.zoom;
+  },
+
+  endPinch() {
+    this.pinchActive = false;
+    this.pinchIds = null;
+    this.pinchPos = null;
+    this.pinchPending = null;
+  },
+
+  // 缩放倍率 = 当前两指距离 / 起始距离，与滚轮缩放共用同一组上下限
+  updatePinchZoom() {
+    const a = this.pinchPos[this.pinchIds[0]];
+    const b = this.pinchPos[this.pinchIds[1]];
+    if (!a || !b) return;
+    const ratio = this.pinchDistance(a, b) / this.pinchStartDist;
+    this.zoom = Math.max(this.MIN_ZOOM, Math.min(this.MAX_ZOOM, this.pinchStartZoom * ratio));
+  },
+
   // 暂停 / 撤离 / 选卡时清掉所有触屏手势，避免残留的按下状态带回游戏
   resetTouch() {
     Joystick.reset();
+    this.endPinch();
     this.chargeTouchId = null;
     this.clearChargeTimer();
   },

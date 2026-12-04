@@ -100,6 +100,9 @@ const HUD = {
       this.weaponSlots.push({ el: slot, weapon: w });
       this.weaponBar.appendChild(slot);
     });
+
+    // 武器栏重建后高度可能变了，摇杆要按新位置重新贴上去
+    if (typeof Joystick !== 'undefined') Joystick.measure();
   },
 
   // 可蓄力武器排在前面，其余按获取顺序（sort 为稳定排序，保持获得顺序）
