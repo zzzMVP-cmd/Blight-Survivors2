@@ -26,6 +26,8 @@ const Weapon = {
   arcs: [],
 
   SWORD_LENGTH: 40,
+  // 剑柄长度（世界坐标像素）：图片总长按「剑身 + 剑柄」算，与旧矢量剑 0→50 的总长一致
+  HANDLE_LENGTH: 10,
   ATTACK_RANGE: 120,
   ATTACK_INTERVAL: 2,
   // 瞄准 + 挥砍合计 0.20s = Upgrade.INTERVAL_CAP，保证攻速堆满后真实循环可达 0.2s。
@@ -36,6 +38,12 @@ const Weapon = {
   DAMAGE: 25,
   SWING_ANGLE: Math.PI / 2,
   TURN_SPEED: 2.5,
+
+  // 局内武器（手上那把剑）的图片：默认朝右、左端为剑柄，按剑长等比缩放。
+  // 图片还没加载完或文件缺失时，drawSword 会退回下面的矢量画法，不影响开局。
+  swordImg: null,
+  swordImgSrc: '',
+  swordTint: null,
 
   init(heroData) {
     this.state = 'idle';
@@ -49,6 +57,9 @@ const Weapon = {
     this.chargedAttack = false;
     this.chargeCount = 0;
     this.SWORD_LENGTH = heroData.swordLength || 40;
+    this.swordImgSrc = heroData.swordImage || '';
+    this.swordImg = null;
+    this.swordTint = null;
     this.ATTACK_RANGE = heroData.attackRange || 120;
     this.ATTACK_INTERVAL = heroData.attackInterval || 0.8;
     this.DAMAGE = heroData.weaponDamage || 25;
@@ -246,6 +257,68 @@ const Weapon = {
     ctx.rotate(this.angle);
     ctx.translate(0, player.r);
 
+    const img = this.swordImage();
+    if (img) {
+      this.drawSwordImage(ctx, img);
+    } else {
+      this.drawSwordVector(ctx);
+    }
+
+    ctx.restore();
+  },
+
+  // 取武器图片：懒加载一次，没加载完（或文件缺失）时返回 null，由调用方退回矢量画法
+  swordImage() {
+    if (!this.swordImgSrc) return null;
+    if (!this.swordImg) {
+      const img = new Image();
+      img.src = this.swordImgSrc;
+      this.swordImg = img;
+    }
+    return this.swordImg.complete && this.swordImg.naturalWidth > 0 ? this.swordImg : null;
+  },
+
+  // 图片版剑：图片默认朝右、左端是剑柄，直接以 x=0 为左边界绘制，不需要额外旋转
+  drawSwordImage(ctx, img) {
+    const len = this.SWORD_LENGTH + this.HANDLE_LENGTH;
+    const h = len * img.naturalHeight / img.naturalWidth;
+
+    // 蓄力满：整把剑泛金光（沿用矢量版的外发光参数）
+    const full = Charge.isFull();
+    if (full) {
+      ctx.shadowColor = '#ffd76e';
+      ctx.shadowBlur = 16;
+    }
+    ctx.drawImage(img, 0, -h / 2, len, h);
+
+    // 再把图片叠成金色剪影，保留原来「蓄力满时剑身变金」的观感
+    if (full) {
+      ctx.shadowBlur = 0;
+      const tint = this.swordTintCanvas(img);
+      if (tint) ctx.drawImage(tint, 0, -h / 2, len, h);
+    }
+  },
+
+  // 金色剪影缓存：把图片整体染成蓄力色，逐帧只做一次 drawImage
+  swordTintCanvas(img) {
+    if (this.swordTint && this.swordTint.width === img.naturalWidth &&
+        this.swordTint.height === img.naturalHeight) {
+      return this.swordTint;
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    const g = canvas.getContext('2d');
+    g.drawImage(img, 0, 0);
+    g.globalCompositeOperation = 'source-in';
+    g.fillStyle = '#ffe9a8';
+    g.fillRect(0, 0, canvas.width, canvas.height);
+    this.swordTint = canvas;
+    return canvas;
+  },
+
+  // 矢量版剑：图片缺失时的兜底，保证任何时候都看得见武器
+  drawSwordVector(ctx) {
     // 蓄力满：武器整体泛金光
     if (Charge.isFull()) {
       ctx.shadowColor = '#ffd76e';
@@ -253,7 +326,7 @@ const Weapon = {
     }
 
     ctx.fillStyle = '#6b3a1f';
-    ctx.fillRect(0, -2.5, 10, 5);
+    ctx.fillRect(0, -2.5, this.HANDLE_LENGTH, 5);
 
     ctx.fillStyle = '#888';
     ctx.fillRect(8.5, -6, 3, 12);
@@ -263,27 +336,25 @@ const Weapon = {
     const bladeW = 3.5;
 
     ctx.fillStyle = Charge.isFull() ? '#ffe9a8' : '#d8d8d8';
-    ctx.fillRect(10, -bladeW, bladeLen, bladeW * 2);
+    ctx.fillRect(this.HANDLE_LENGTH, -bladeW, bladeLen, bladeW * 2);
 
     ctx.beginPath();
-    ctx.moveTo(10 + bladeLen, -bladeW);
-    ctx.lineTo(10 + bladeLen + tipLen, 0);
-    ctx.lineTo(10 + bladeLen, bladeW);
+    ctx.moveTo(this.HANDLE_LENGTH + bladeLen, -bladeW);
+    ctx.lineTo(this.HANDLE_LENGTH + bladeLen + tipLen, 0);
+    ctx.lineTo(this.HANDLE_LENGTH + bladeLen, bladeW);
     ctx.closePath();
     ctx.fill();
 
     ctx.strokeStyle = '#fff';
     ctx.lineWidth = 1;
-    ctx.strokeRect(10, -bladeW, bladeLen, bladeW * 2);
+    ctx.strokeRect(this.HANDLE_LENGTH, -bladeW, bladeLen, bladeW * 2);
 
     ctx.beginPath();
-    ctx.moveTo(10 + bladeLen, -bladeW);
-    ctx.lineTo(10 + bladeLen + tipLen, 0);
-    ctx.lineTo(10 + bladeLen, bladeW);
+    ctx.moveTo(this.HANDLE_LENGTH + bladeLen, -bladeW);
+    ctx.lineTo(this.HANDLE_LENGTH + bladeLen + tipLen, 0);
+    ctx.lineTo(this.HANDLE_LENGTH + bladeLen, bladeW);
     ctx.closePath();
     ctx.stroke();
-
-    ctx.restore();
   },
 
   drawArcs(ctx) {

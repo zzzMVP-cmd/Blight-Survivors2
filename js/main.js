@@ -1,5 +1,11 @@
 'use strict';
 
+// 安卓原生层要用这个入口：MainActivity.onBackPressed 通过 evaluateJavascript 读
+// Game.running / Game.paused，决定按返回键是「进暂停页」还是「退出游戏」。
+// 注意 game.js 里顶层的 const Game 只存在于全局词法环境，不会自动成为 window 的属性，
+// 原生那边写 window.Game 会一直是 undefined —— 那会让返回键一按就直接退出游戏。
+window.Game = Game;
+
 // 初始化入口：确定画布尺寸、构建开始页
 window.addEventListener('DOMContentLoaded', () => {
   const canvas = document.getElementById('game');

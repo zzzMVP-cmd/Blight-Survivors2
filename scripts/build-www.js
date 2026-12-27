@@ -1,7 +1,8 @@
 'use strict';
 
-// 把 Web 端源码（index.html / css / js / assets）拷进 www/，
-// 供 Capacitor 打包安卓使用；Electron 直接读根目录，不走这里。
+// 把 Web 端源码（index.html / manifest.json / css / js / assets）拷进 www/，
+// 供 Capacitor 打包安卓、以及网页版（iPhone 用 Safari 打开）上传静态托管使用；
+// Electron 直接读根目录，不走这里。
 
 const fs = require('fs');
 const path = require('path');
@@ -9,7 +10,7 @@ const path = require('path');
 const root = path.join(__dirname, '..');
 const out = path.join(root, 'www');
 
-const entries = ['index.html', 'css', 'js', 'assets'];
+const entries = ['index.html', 'manifest.json', 'css', 'js', 'assets'];
 
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });

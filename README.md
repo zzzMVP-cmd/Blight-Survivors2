@@ -8,13 +8,13 @@
 
 ## 安装
 
-游戏本体是纯 Web 技术（canvas + 原生 JS），外面套不同平台的外壳。目前提供 **Windows 桌面版**与 **安卓版**；macOS 版可以自行构建（见[构建 macOS 版](#构建-macos-版)），iOS 已放弃。
+游戏本体是纯 Web 技术（canvas + 原生 JS），外面套不同平台的外壳。目前提供 **Windows 桌面版**、**安卓版**与**网页版**（iPhone / iPad 用 Safari 打开）；macOS 版可以自行构建（见[构建 macOS 版](#构建-macos-版)）。iOS 没有 `.ipa` 安装包（见[为什么 iPhone 没有 ipa](#为什么-iphone-没有-ipa)）。
 
 ### Windows（桌面版）
 
 | 项目 | 说明 |
 |---|---|
-| 安装 | 双击 `release\BlightSurvivors2_Setup_v0.7.3.exe`，装到当前用户目录，不需要管理员权限 |
+| 安装 | 双击 `release\BlightSurvivors2_Setup_v0.7.5.exe`，装到当前用户目录，不需要管理员权限 |
 | 启动 | 桌面快捷方式，或开始菜单搜索「Blight Survivors 2」 |
 | 卸载 | 设置 → 应用 → 「Blight Survivors 2」 |
 | 窗口 | 支持自由缩放，最小 640×480；左上角无菜单栏 |
@@ -25,10 +25,10 @@
 
 | 项目 | 说明 |
 |---|---|
-| 安装 | 把 `release\BlightSurvivors2_Android_v0.7.3.apk`（约 4 MB）传到手机（数据线、网盘、微信文件传输均可），点击安装。首次需在系统里允许「安装未知来源应用」 |
+| 安装 | 把 `release\BlightSurvivors2_Android_v0.7.5.apk`（约 4 MB）传到手机（数据线、网盘、微信文件传输均可），点击安装。首次需在系统里允许「安装未知来源应用」 |
 | 系统要求 | Android 7.0（API 24）及以上 |
 | 屏幕方向 | 锁定横屏（可左右翻转），进入后自动全屏隐藏状态栏 |
-| 返回键 | 游戏中按返回键 = 暂停；暂停页再按 = 退到后台 |
+| 返回键 | 游戏中按返回键 = 进暂停页（不会直接退出）；暂停页再按 = 退出游戏（退到后台，下次打开仍在暂停页） |
 | 权限 | 只需要网络权限，不读取通讯录、相册等任何隐私数据 |
 
 安装包目前是 **debug 签名**，可直接安装自用；若要上架应用商店，需要按[构建安卓版](#构建安卓版)里的签名步骤换成 release 签名。
@@ -42,6 +42,26 @@
 | 安装 | 打开 dmg，把 `Blight Survivors 2.app` 拖进「应用程序」 |
 | 首次打开 | 未签名 / 未公证，Gatekeeper 会拦。终端执行一次 `xattr -cr /Applications/Blight\ Survivors\ 2.app`，或右键 → 打开 → 仍要打开 |
 | 系统要求 | macOS 11.0 及以上（universal 二进制的最低要求） |
+
+### 网页版（iPhone / iPad）
+
+iPhone 装不了 `.ipa`（原因见下），但游戏本体就是 Web 技术，**直接用 Safari 打开网页就能玩**，不需要签名、不需要开发者账号。
+
+| 项目 | 说明 |
+|---|---|
+| 产物 | `release\BlightSurvivors2_Web_v0.7.5.zip`（约 200 KB），解压后是 `www/` 目录里的静态文件 |
+| 部署 | 把解压出来的**全部文件**（含 `index.html` 与 `manifest.json`）传到任意静态托管：GitHub Pages、Vercel、Netlify、对象存储、自己的服务器都行 |
+| 要求 | **必须走 HTTPS**（GitHub Pages / Vercel 默认自带）。Safari 在 http 下也能玩，但「添加到主屏幕」与离线缓存会失效 |
+| 访问 | iPhone 用 **Safari** 打开那个网址（Chrome for iOS 也行，但「添加到主屏幕」只能由 Safari 完成） |
+| 全屏 | 点底部**分享** → **添加到主屏幕**。之后从桌面图标启动即全屏、无地址栏、无 Safari 底部工具栏 |
+| 横屏 | iOS 不支持网页锁定屏幕方向，**玩的时候请手动把手机横过来**，并建议下拉控制中心打开「旋转锁定」 |
+| 存档 | 保存在 Safari 的本地存储里。用「添加到主屏幕」的图标启动与用 Safari 直接打开是**两套存储**，进度不互通，固定用一种即可 |
+
+#### 为什么 iPhone 没有 ipa
+
+`.ipa` 与 `.dmg` 完全不是一回事：`.dmg` 是 macOS 的磁盘镜像（里面是 `.app`），`.ipa` 是 iOS 的应用包，两者互不通用 —— 把 dmg 传到 iPhone 上，系统连「打开」这一步都做不到。
+
+而 iOS 要做 `.ipa` 门槛很高：必须有一台 Mac + Xcode（Windows 无法交叉编译）、必须有 Apple Developer Program 账号（每年 99 美元），否则签名证书只有 7 天有效期，过期就得连电脑重签。所以这个项目选择了更省事的**网页版**路线 —— 对纯 Web 游戏来说，效果和原生壳基本一致。
 
 ---
 
@@ -69,7 +89,7 @@
 | 操作 | 方式 |
 |---|---|
 | 移动 | 屏幕左下角摇杆：按住白色外圈，内圈跟着手指走，英雄朝「圆心 → 内圈」的方向以正常速度移动；手指靠近圆心时不动（死区） |
-| 蓄力 | 长按摇杆以外的区域 **0.3 秒**进入蓄力，方向跟随手指，松手立即挥出；0.3 秒内松手视为误触，不攻击 |
+| 蓄力 | 长按摇杆以外的区域 **0.1 秒**进入蓄力，方向跟随手指，松手立即挥出；0.1 秒内松手视为误触，不攻击 |
 | 缩放 | **双指捏合**：两根手指在 0.15 秒内先后落在屏幕上（都不能落在摇杆上），张开 = 放大，收拢 = 缩小，范围 0.3× ~ 3× |
 | 蓄力开关 | 点左下的武器图标 |
 | 暂停 / 撤离 | 点右上角暂停按钮 |
@@ -91,7 +111,7 @@
 
 ### 蓄力
 
-按住鼠标左键（触屏长按 0.3 秒）开始蓄力，松开时把累计的攻击**合并成一次伤害**，朝鼠标（手指）方向立即挥出。
+按住鼠标左键（触屏长按 0.1 秒）开始蓄力，松开时把累计的攻击**合并成一次伤害**，朝鼠标（手指）方向立即挥出。
 
 | 项目 | 规则 |
 |---|---|
@@ -191,10 +211,16 @@ Blight Survivors2/
 │  └─ main.js                 ← 初始化入口（画布尺寸、构建开始页）
 ├─ electron/main.js           ← 桌面版窗口逻辑
 ├─ capacitor.config.ts        ← 安卓封装配置（appId / 应用名 / Web 目录）
-├─ scripts/build-www.js       ← 把 Web 源码拷进 www\（安卓打包用）
+├─ manifest.json              ← PWA 配置（网页版「添加到主屏幕」用）
+├─ scripts/build-www.js       ← 把 Web 源码拷进 www\（安卓 / 网页版打包用）
+├─ scripts/build-web.js       ← 生成网页版发布包 release\BlightSurvivors2_Web_v*.zip
+├─ scripts/gen-icons.js       ← 生成 PWA 图标（192 / 512 / 180，手写 PNG，无第三方依赖）
 ├─ android/                   ← Capacitor 生成的安卓原生工程
 │  └─ app/src/main/java/com/blight/survivors2/MainActivity.java  ← 全屏 / 横屏 / 返回键
 ├─ assets/images/             ← 图片资源
+│  ├─ warrior.png             ← 战士图标（英雄卡 / 武器栏 / 蓄力条旁的武器小图）
+│  └─ sword_warrior.png       ← 战士局内武器（手上那把剑，朝右、左端为剑柄）
+├─ assets/icons/              ← PWA 图标（由 gen-icons.js 生成）
 ├─ package.json               ← 桌面版依赖与 electron-builder 配置
 ├─ pack.bat                   ← 打包脚本（构建 NSIS 安装版 → release\）
 ├─ clean.bat                  ← 清理脚本（删除 release\、packed\、dist\）
@@ -220,12 +246,29 @@ npm run dist      # 或直接双击 pack.bat
 
 产物：
 
-- `release\BlightSurvivors2_Setup_v0.7.3.exe` —— NSIS 安装版
+- `release\BlightSurvivors2_Setup_v0.7.5.exe` —— NSIS 安装版
 - `release\win-unpacked\` —— 免安装文件夹版
 
 清理临时产物：双击 `clean.bat`。
 
 > 如果 `npm run dist` 报 `app.asar: The process cannot access the file`，说明旧的 `release\win-unpacked\` 正被别的程序占用（编辑器索引、杀毒实时扫描、资源管理器预览都会），关掉占用者或重启后再打包即可。
+
+### 构建网页版
+
+不需要任何额外工具，Windows / macOS 都能出包：
+
+```bash
+npm install
+npm run web       # = gen-icons.js → build-www.js → 打 zip
+```
+
+产物 `release\BlightSurvivors2_Web_v0.7.5.zip`，解压后就是完整的静态站点。整个流程分三步：
+
+1. `scripts/gen-icons.js` —— 手写 PNG 编码器（`zlib` + 距离场抗锯齿），生成 192 / 512 / 180 三个尺寸的图标到 `assets/icons/`，不依赖任何图像库；
+2. `scripts/build-www.js` —— 把 `index.html`、`manifest.json`、`css/`、`js/`、`assets/` 拷进 `www/`；
+3. `scripts/build-web.js` —— 把 `www/` 打成 zip（stored 方式，同样不依赖第三方库，避免 `archiver` 之类的额外依赖）。
+
+> 顺序不能反：图标必须先写进 `assets/icons/`，`build-www` 才会把它拷进 `www/`。
 
 ### 构建 macOS 版
 
@@ -255,15 +298,15 @@ npm run dist      # 或直接双击 pack.bat
 2. 打开仓库的 **Actions** 标签页，左侧选「构建 macOS 安装包」，点右侧 **Run workflow** → 再点 **Run workflow**。
 3. 等 5~10 分钟。跑完后有两个地方能拿到产物：
 
-   - **Release**（推荐）：`https://github.com/zzzMVP-cmd/Blight-Survivors2/releases/tag/Blight-Survivors2-v0.7.3`，`BlightSurvivors2_mac_v0.7.3_universal.dmg` 作为附件挂在和 apk / exe 同一个 tag 下
+   - **Release**（推荐）：`https://github.com/zzzMVP-cmd/Blight-Survivors2/releases/tag/Blight-Survivors2-v0.7.5`，`BlightSurvivors2_mac_v0.7.5_universal.dmg` 作为附件挂在和 apk / exe 同一个 tag 下
    - **Artifacts**：这次运行记录页面底部，`BlightSurvivors2-mac-universal`（dmg + zip 打包，约 337 MB）
 
 4. 产物说明：
 
-   - `BlightSurvivors2_mac_v0.7.3_universal.dmg` —— 约 150 MB，拖进「应用程序」即可
-   - `BlightSurvivors2_mac_v0.7.3_universal.zip` —— 免安装包，解压出 `.app`，仅存在于 Artifacts 里
+   - `BlightSurvivors2_mac_v0.7.5_universal.dmg` —— 约 150 MB，拖进「应用程序」即可
+   - `BlightSurvivors2_mac_v0.7.5_universal.zip` —— 免安装包，解压出 `.app`，仅存在于 Artifacts 里
 
-> 仓库 `release\` 里现有的 `BlightSurvivors2_mac_v0.7.2_universal.dmg` 是 0.7.2 时期云端构建的旧包，Windows 上无法交叉编译出 dmg。要 0.7.3 的 macOS 版，按上面步骤重跑一次 Actions 即可。
+> 仓库 `release\` 里现有的 `BlightSurvivors2_mac_v0.7.2_universal.dmg` 是 0.7.2 时期云端构建的旧包，Windows 上无法交叉编译出 dmg。要 0.7.5 的 macOS 版，按上面步骤重跑一次 Actions 即可。
 
 #### 为什么 dmg 要额外传一份到 Release
 
@@ -273,16 +316,16 @@ Actions 的 **Artifacts 无法走镜像 / 代理站**：下载接口 `/actions/a
 
 ```bash
 # 直连：http=502，76 字节，0.13 秒断开
-curl -L -r 0-8388607 https://github.com/zzzMVP-cmd/Blight-Survivors2/releases/download/Blight-Survivors2-v0.7.3/BlightSurvivors2_Setup_v0.7.3.exe
+curl -L -r 0-8388607 https://github.com/zzzMVP-cmd/Blight-Survivors2/releases/download/Blight-Survivors2-v0.7.5/BlightSurvivors2_Setup_v0.7.5.exe
 
 # 经 ghfast.top：http=206，8 MB / 11.8 秒 ≈ 710 KB/s，稳定
-curl -L -r 0-8388607 https://ghfast.top/https://github.com/zzzMVP-cmd/Blight-Survivors2/releases/download/Blight-Survivors2-v0.7.3/BlightSurvivors2_Setup_v0.7.3.exe
+curl -L -r 0-8388607 https://ghfast.top/https://github.com/zzzMVP-cmd/Blight-Survivors2/releases/download/Blight-Survivors2-v0.7.5/BlightSurvivors2_Setup_v0.7.5.exe
 ```
 
 所以国内下载 dmg 用这个地址（代理前缀 + 原始 Release 地址）：
 
 ```
-https://ghfast.top/https://github.com/zzzMVP-cmd/Blight-Survivors2/releases/download/Blight-Survivors2-v0.7.3/BlightSurvivors2_mac_v0.7.3_universal.dmg
+https://ghfast.top/https://github.com/zzzMVP-cmd/Blight-Survivors2/releases/download/Blight-Survivors2-v0.7.5/BlightSurvivors2_mac_v0.7.5_universal.dmg
 ```
 
 备选代理（实测均可访问，速度因地区而异）：`gh-proxy.com`、`ghproxy.net`。
@@ -411,7 +454,7 @@ npm run android:apk     # 生成 debug 版 apk
 产物：`android\app\build\outputs\apk\debug\app-debug.apk`（约 4 MB，游戏本体全是 canvas 程序化绘制，不含图片素材，所以包很小）。改名后即为可安装的 apk，例如：
 
 ```bash
-copy android\app\build\outputs\apk\debug\app-debug.apk release\BlightSurvivors2_Android_v0.7.3.apk
+copy android\app\build\outputs\apk\debug\app-debug.apk release\BlightSurvivors2_Android_v0.7.5.apk
 ```
 
 首次构建约 3 分钟（要下载 Gradle 本体与依赖），之后增量构建十几秒。产物信息可用 build-tools 里的 `aapt2` 核对：
@@ -490,7 +533,7 @@ android {
 | 刘海 / 安全区 | `viewport-fit=cover` + CSS 用 `env(safe-area-inset-*)` 给武器栏、暂停按钮、道具栏留位 |
 | 刘海不缩窗 | **已回滚**：`LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES` 在部分机型上会让 WebView 拿到异常窗口，表现为「连开机自检层都不显示、整屏纯黑」，已从 `MainActivity` 与 `styles.xml` 中移除，等确认兼容性后再单独处理黑边 |
 | 界面自动缩放 | `fitUi()` 以 960×540 为基准算出 `--ui`（`min(1, 宽/960, 高/540)`，下限 0.6），菜单 / 暂停页 / 选卡页的尺寸全按它缩放，矮屏手机不会被裁 |
-| 返回键 | 游戏中 → 暂停；暂停页 → 退到后台 |
+| 返回键 | 游戏中 → 暂停页；暂停页 → 退出游戏（`moveTaskToBack`，退到后台而不是杀进程，进度不丢） |
 | 常亮 | `FLAG_KEEP_SCREEN_ON`，玩的时候不自动锁屏 |
 | 摇杆 | 触屏默认进摇杆模式，摇杆在左下角、武器栏在它下方；摇杆的竖直位置由武器栏实测位置反推（`Joystick.measure()`），始终贴在其上方 12px |
 | 武器栏缩放 | 槽宽 / 图标 / 字号 / 间距 / 内边距全部乘 `--ui`，与界面缩放共用同一比例 |
@@ -524,11 +567,22 @@ APK 里带了一个**开机自检层**，专门用来定位这类问题。表现
 
 校验不通过则保留自检层，并把「原因 / 尺寸 / 位置 / 遮罩计算样式 / 画布像素 / 窗口尺寸 / DPR」显示在屏幕上，避免退化成一片纯黑、什么信息都拿不到。中途抛错同样保持显示。
 
+### iPhone 网页版打不开 / 不全屏
+
+| 表现 | 原因与处理 |
+|---|---|
+| 添加到主屏幕后仍是带地址栏的网页 | `manifest.json` 没和 `index.html` 放在**同一层目录**，或走的不是 HTTPS。Safari 拿不到 manifest 就退回普通网页模式 |
+| 图标是白底黑字或一片空白 | `assets/icons/apple-touch-icon.png` 没上传。必须整个 `www/` 目录一起传，不能只传 `index.html` |
+| 打开是竖屏，玩起来上下被裁 | iOS 的 `manifest` 里 `orientation` 在「添加到主屏幕」模式下**不生效**（Safari 的限制），只能手动横过来；横屏后 HUD 会自动按 `--ui` 缩放，不会溢出 |
+| 长按弹出了「拷贝 / 查询」菜单 | **已修复**：`html, body` 加了 `-webkit-touch-callout:none` 与 `-webkit-user-select:none`，iOS 不会再打断长按蓄力 |
+| 手指按下后要等一下才开始蓄力 | 长按阈值已从 0.3 秒 → 0.2 秒 → **0.1 秒**。若觉得太灵敏可改 `js/game.js` 里的 `LONG_PRESS`，但要注意：这个值一旦低于 `PINCH_WINDOW`（0.15 秒），双指捏合就只能靠「缩放优先」的兜底逻辑成立 —— 第二根手指落下时会把已经开始的蓄力取消掉 |
+| 切到别的 App 再回来，游戏卡住不动 | 后台标签页的 `requestAnimationFrame` 会被暂停，回前台后需要重新暂停 → 继续一次；若仍卡住刷新页面即可 |
+
 ---
 
 ## 版本
 
-当前版本 **v0.7.3**。完整更新记录见 [CHANGELOG.md](CHANGELOG.md)。
+当前版本 **v0.7.5**。完整更新记录见 [CHANGELOG.md](CHANGELOG.md)。
 
 ---
 

@@ -4,6 +4,50 @@
 
 ---
 
+## [0.7.5] - 2026-12-04
+
+### 修复
+- **安卓返回键一按就直接退出游戏**：`MainActivity.onBackPressed` 用 `evaluateJavascript` 读 `window.Game` 判断当前状态，但 `js/game.js` 里顶层写的是 `const Game = {...}` —— 顶层的 `const` / `let` 只存在于全局词法环境，**不会**成为 `window` 的属性，所以 `window.Game` 一直是 `undefined`，那段脚本直接返回 `'exit'`，`moveTaskToBack` 立刻执行，游戏就退出去了。
+  - 在 `js/main.js`（在 `game.js` 之后加载）里显式挂上 `window.Game = Game;`，作为给原生层用的稳定入口。
+  - 修复后的行为：游戏进行中按返回键 → **进入暂停页**，不会直接退出；暂停页再按 → **退出游戏**（`moveTaskToBack`，退到后台而不杀进程，下次打开仍停在暂停页，进度不丢）；停在开始页时按返回 → 直接退出。
+
+### 调整
+- 版本号 0.7.4 → 0.7.5，安卓 `versionCode` 3 → 4。
+
+### 新增
+- **战士局内武器改为图片渲染**：手上那把剑原来是在 `weapon.js` 里用 `fillRect` / 三角形拼出来的矢量图形，现在改为读取 `assets/images/sword_warrior.png`，画在 `drawImage` 上。
+  - 图片约定：**朝右**、左端为剑柄；直接以 `x = 0`（英雄身体边缘）为左边界绘制，不做额外旋转，随 `Weapon.angle` 一起转。
+  - 缩放：图片总长 = `SWORD_LENGTH + HANDLE_LENGTH`（40 + 10 = 50），按图片自身宽高比等比缩放并垂直居中，与旧矢量剑 0→50 的总长一致，观感长度不变。
+  - 蓄力满时**保留**原来的效果：`shadowColor:#ffd76e` + `shadowBlur:16` 外发光，并叠一层金色剪影（`#ffe9a8`，`source-in` 合成，首次用到时缓存成离屏 canvas），保留「剑身变金」的观感。
+  - 图片缺失或还没加载完时自动**回退到原来的矢量画法**（`drawSwordVector`），开局不会没武器。
+- `heroes.js` 新增 `swordImage` 字段（`assets/images/sword_warrior.png`）指向局内武器图。
+
+### 变更
+- 武器小图路径统一为 `assets/images/warrior.png`：`weapon_warrior.png` 的引用（`heroes.js` 的 `weaponIcon`）全部移除。该文件与 `warrior.png` 内容完全相同（同一份字节的复制品），统一成一个文件后英雄卡、武器栏、蓄力条旁的小图都读 `warrior.png`。
+
+---
+
+## [0.7.4] - 2026-12-04
+
+### 新增
+- **网页版（iPhone / iPad）**：iPhone 装不了 `.ipa`（需要 Mac + Xcode + 每年 99 美元的开发者账号，且免费证书 7 天过期），所以改用 PWA 路线 —— 把游戏传到任意静态托管，iPhone 用 Safari 打开即可直接玩。
+  - `manifest.json`：`display:standalone`（全屏无地址栏）、`orientation:landscape`、`background_color` / `theme_color` 与游戏深色主题一致，图标同时提供 `any` 与 `maskable` 两种用途。
+  - `index.html` 新增 PWA 头部：`apple-mobile-web-app-capable`、`apple-mobile-web-app-status-bar-style:black-translucent`、`apple-touch-icon`、`link rel=manifest`、`theme-color`。点 Safari 的「分享 → 添加到主屏幕」后，从桌面图标启动就是全屏横屏。
+  - `scripts/gen-icons.js`：手写 PNG 编码器（`zlib` 压缩 + 距离场抗锯齿），生成 192 / 512 / 180 三个尺寸的摇杆主题图标到 `assets/icons/`，**不引入任何图像库**（项目没有 canvas / sharp 之类的依赖，也不该为一次性的图标生成加进去）。
+  - `scripts/build-web.js`：先跑图标生成与 `build-www`，再把 `www/` 打成 `release\BlightSurvivors2_Web_v0.7.4.zip`。zip 同样是手写的（stored 方式 + CRC32 表），避免为打包引入 `archiver` / `jszip  - 新增 `npm run web` 一键出网页版发布包；`build-www.js` 的文件清单里补上 `manifest.json`。
+
+### 修复
+- **触屏长按判定延迟过长**：`LONG_PRESS` 由 **0.3 秒**降到 **0.1 秒**（中途经过 0.2 秒，实测仍偏迟）。按下后要等 0.3 秒才开始蓄力，手机上体感明显「按了没反应」。
+  - 代价是「点按」与「长按」的分界变窄：持续 0.1 秒以上的按压就会进入蓄力。若手感过于灵敏，把 `js/game.js` 里的 `LONG_PRESS` 往回调即可。
+  - **顺带修掉一个由它引出的手势冲突**：`LONG_PRESS`（100ms）现在比 `PINCH_WINDOW`（150ms）短，第二根手指在 100~150ms 之间落下时，第一根手指的蓄力已经启动，而捏合登记原本被 `!Charge.holding` 挡着 —— 双指捏合会直接失效。改为缩放优先：去掉这个挡板，由 `beginPinch` 在接管两根手指时取消已经开始的蓄力（`Charge.reset()`），所以捏合过程依然不会误挥一刀。
+  - `PINCH_WINDOW` 保持 150ms 不变。
+- **iOS 长按弹出系统菜单**：`html, body` 补 `-webkit-touch-callout:none` 与 `-webkit-user-select:none`。Safari 长按画布会弹「拷贝 / 查询」菜单并放大，直接打断蓄力。
+
+### 调整
+- 版本号 0.7.3 → 0.7.4，安卓 `versionCode` 2 → 3。
+
+---
+
 ## [0.7.3] - 2026-12-04
 
 ### 修复

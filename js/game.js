@@ -38,8 +38,11 @@ const Game = {
   controlMode: 'keyboard',
   CONTROL_KEY: 'bs2_control_mode',
 
-  // 触屏长按进入蓄力：按下后超过该时长才视为蓄力，短暂点按视为误触
-  LONG_PRESS: 0.3,
+  // 触屏长按进入蓄力：按下后超过该时长才视为蓄力，短暂点按视为误触。
+  // 0.1 秒：手机上 0.3 / 0.2 秒都还能感觉到「按下去没反应」，先按 0.1 秒试手感。
+  // 注意这个值已经比 PINCH_WINDOW（150ms）短了：第二根手指在 100~150ms 之间落下时，
+  // 第一根手指的蓄力已经启动，所以 beginPinch 里要负责把它取消掉（见下）。
+  LONG_PRESS: 0.1,
   chargeTouchId: null,
   chargeTimer: 0,
 
@@ -141,7 +144,7 @@ const Game = {
 
   // 触屏输入：
   // 1. 摇杆模式下落点在摇杆内 → 交给摇杆控制移动；
-  // 2. 其余位置长按 300ms → 进入蓄力，方向跟随手指（等同鼠标方向），松手立即挥出；
+  // 2. 其余位置长按 100ms → 进入蓄力，方向跟随手指（等同鼠标方向），松手立即挥出；
   // 3. 武器图标是 DOM 元素，点击由 HUD 自己处理，不会落到画布上。
   initTouch() {
     const canvas = this.canvas;
@@ -161,7 +164,10 @@ const Game = {
 
         // 捏合登记：第一根手指只记录位置，第二根手指在窗口期内落下才真正开始缩放；
         // 只有一根手指时照旧走长按蓄力，所以单指点按、长按的行为完全不变。
-        if (!onJoystick && !Charge.holding) {
+        // 这里不能再拿 Charge.holding 当挡板：LONG_PRESS(100ms) 比 PINCH_WINDOW(150ms) 短，
+        // 第二根手指在 100~150ms 之间落下时第一根手指已经蓄力了，挡着的话捏合就永远进不来。
+        // 改为让缩放优先，由 beginPinch 把已经开始的蓄力取消掉。
+        if (!onJoystick) {
           const now = performance.now();
           if (this.pinchPending && this.pinchPending.id !== t.identifier &&
               now - this.pinchPending.time <= this.PINCH_WINDOW) {
@@ -252,6 +258,8 @@ const Game = {
     this.clearChargeTimer();
     this.chargeTouchId = null;
     this.pinchPending = null;
+    // 第一根手指可能已经过了 100ms 的阈值、蓄力真的开始了，一并清掉
+    if (Charge.holding) Charge.reset();
     this.pinchActive = true;
     this.pinchIds = [a.id, b.id];
     this.pinchPos = {};

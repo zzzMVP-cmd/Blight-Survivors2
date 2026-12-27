@@ -4,6 +4,15 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
   <meta name="theme-color" content="#0a0a12">
+  <!-- 添加到主屏幕（iPhone / iPad 用 Safari 打开）后全屏启动、不显示地址栏 -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Blight Survivors 2">
+  <meta name="application-name" content="Blight Survivors 2">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png">
   <title>Blight Survivors 2</title>
   <style>
     /* 开机自检层用内联样式：即使 css/style.css 没加载成功也能显示，方便排查手机黑屏。
